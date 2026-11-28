@@ -33,10 +33,18 @@ function toggle() {
   mv.iosSrc = open ? 'daeng-original-bongkar.usdz' : 'daeng-original.usdz';
   mv.addEventListener('load', () => { mv.cameraOrbit = `${o.theta}rad ${o.phi}rad auto`; mv.jumpCameraToGoal(); }, { once: true });
 }
-// Android: langsung buka kamera AR kalau link punya ?ar=1
-if (new URLSearchParams(location.search).get('ar') === '1' && /Android/i.test(navigator.userAgent)) {
-  const glb = new URL('daeng-original.glb', location.href).href;
-  location.href = 'intent://arvr.google.com/scene-viewer/1.0?file=' + encodeURIComponent(glb) + '&mode=ar_preferred&title=Daeng%20Original#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(location.href.replace('ar=1','ar=0')) + ';end;';
+// Link dari QR (?ar=1): layar besar "tap untuk AR" (butuh 1 sentuhan; HP memblokir buka kamera otomatis)
+if (new URLSearchParams(location.search).get('ar') === '1') {
+  const ov = document.createElement('div'); ov.id = 'ov';
+  ov.innerHTML = '<div style="font-size:64px">🍔</div><div style="font-size:26px;font-weight:900;margin:10px 0 6px">DAENG ORIGINAL</div><div style="font-size:16px;margin-bottom:22px">Tap tombol di bawah, arahkan kamera ke meja</div><button id="go" style="font-size:20px;padding:16px 26px;background:#2b1a0e;color:#ffc928">📷 MUNCULKAN BURGER</button><div id="skip" style="margin-top:18px;text-decoration:underline;font-size:14px">lihat 3D tanpa kamera</div>';
+  ov.style.cssText = 'position:fixed;inset:0;background:#ffc928;color:#2b1a0e;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:9;padding:16px';
+  document.body.appendChild(ov);
+  ov.querySelector('#skip').onclick = () => ov.remove();
+  ov.querySelector('#go').onclick = async () => {
+    ov.remove();
+    if (mv.canActivateAR) { mv.activateAR(); }
+    else { alert('HP ini belum mendukung AR kamera. Burgernya tetap bisa diputar-putar di layar ya 😊'); }
+  };
 }
 </script>
 </body>
