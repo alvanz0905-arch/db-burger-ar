@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daeng Original 3D</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>
+  html,body{margin:0;height:100%;background:#fff7ea;font-family:"Segoe UI",Arial,sans-serif;color:#2b1a0e}
+  model-viewer{width:100%;height:78vh;--poster-color:transparent}
+  h1{margin:0;padding:14px 16px 0;font-size:24px;text-align:center}
+  p{margin:4px 16px 0;text-align:center;color:#8a6a4a;font-size:14px}
+  .bar{display:flex;gap:10px;justify-content:center;padding:10px 16px}
+  button{border:0;border-radius:24px;padding:12px 18px;font-weight:800;font-size:15px;background:#2b1a0e;color:#ffc928}
+  #ar{background:#ffc928;color:#2b1a0e}
+</style>
+</head>
+<body>
+<h1>🍔 DAENG ORIGINAL</h1>
+<p>Putar pakai jari · tekan "Bongkar" untuk lihat isinya</p>
+<model-viewer id="mv" src="daeng-original.glb" ios-src="daeng-original.usdz" alt="Burger Daeng Original 3D"
+  ar ar-modes="scene-viewer quick-look webxr" ar-scale="auto" camera-controls auto-rotate shadow-intensity="1"
+  camera-orbit="30deg 70deg 0.35m" interaction-prompt="auto" exposure="0.9">
+  <button slot="ar-button" id="ar">📷 Lihat di Meja (AR)</button>
+</model-viewer>
+<div class="bar"><button id="btn" onclick="toggle()">🔍 Bongkar</button></div>
+<script>
+const mv = document.getElementById('mv'); let open = false;
+function toggle() {
+  open = !open; document.getElementById('btn').textContent = open ? '🍔 Rapatkan' : '🔍 Bongkar';
+  const o = mv.getCameraOrbit();
+  mv.src = open ? 'daeng-original-bongkar.glb' : 'daeng-original.glb';
+  mv.iosSrc = open ? 'daeng-original-bongkar.usdz' : 'daeng-original.usdz';
+  mv.addEventListener('load', () => { mv.cameraOrbit = `${o.theta}rad ${o.phi}rad auto`; mv.jumpCameraToGoal(); }, { once: true });
+}
+// Android: langsung buka kamera AR kalau link punya ?ar=1
+if (new URLSearchParams(location.search).get('ar') === '1' && /Android/i.test(navigator.userAgent)) {
+  const glb = new URL('daeng-original.glb', location.href).href;
+  location.href = 'intent://arvr.google.com/scene-viewer/1.0?file=' + encodeURIComponent(glb) + '&mode=ar_preferred&title=Daeng%20Original#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(location.href.replace('ar=1','ar=0')) + ';end;';
+}
+</script>
+</body>
+</html>
