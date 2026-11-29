@@ -19,61 +19,99 @@
 <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
 <style>
   html,body{margin:0;overflow:hidden;font-family:"Segoe UI",Arial,sans-serif;background:#000;touch-action:none}
-  #hint{position:fixed;left:12px;right:12px;bottom:18px;z-index:5;background:rgba(43,26,14,.85);color:#ffc928;border-radius:16px;padding:12px 14px;text-align:center;font-weight:700;font-size:15px;pointer-events:none}
-  #title{position:fixed;top:14px;left:14px;z-index:5;background:#2b1a0e;color:#ffc928;border-radius:22px;padding:11px 14px;font-weight:900;font-size:15px}
-  #reset{position:fixed;top:14px;right:14px;z-index:5;border:0;border-radius:22px;padding:11px 14px;font-weight:800;font-size:14px;background:#ffc928;color:#2b1a0e;display:none}
+  #hint{position:fixed;left:12px;right:12px;bottom:86px;z-index:5;background:rgba(43,26,14,.85);color:#ffc928;border-radius:16px;padding:10px 14px;text-align:center;font-weight:700;font-size:14px;pointer-events:none}
+  #title{position:fixed;top:14px;left:14px;z-index:6;background:#2b1a0e;color:#ffc928;border-radius:22px;padding:10px 14px;font-weight:900;font-size:14px}
+  .bar{position:fixed;left:0;right:0;bottom:18px;z-index:6;display:flex;gap:8px;justify-content:center;padding:0 12px}
+  .bar button{border:0;border-radius:22px;padding:12px 14px;font-weight:800;font-size:14px;background:#ffc928;color:#2b1a0e}
+  .bar button.dark{background:#2b1a0e;color:#ffc928}
   #touch{position:fixed;inset:0;z-index:4}
 </style>
 </head>
 <body>
 <div id="title">🍔 NASHVILLE CHICKEN</div>
-<button id="reset">📷 Pindai lagi</button>
 <div id="hint">Arahkan kamera ke QR di kartu 📇</div>
+<div class="bar">
+  <button id="bongkar">🔍 Bongkar</button>
+  <button id="mode" class="dark">🪧 Kartu berdiri</button>
+  <button id="reset" class="dark" style="display:none">📷 Pindai lagi</button>
+</div>
 <div id="touch"></div>
 <a-scene mindar-image="imageTargetSrc: nash.mind; uiScanning: no; uiLoading: yes; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 30; warmupTolerance: 3"
   color-space="sRGB" renderer="colorManagement: true; physicallyCorrectLights: true" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
   <a-assets>
-    <a-asset-item id="model" src="nashville.glb"></a-asset-item>
+    <a-asset-item id="m-rapat" src="nashville.glb"></a-asset-item>
+    <a-asset-item id="m-bongkar" src="nashville-bongkar.glb"></a-asset-item>
   </a-assets>
   <a-camera position="0 0 0" look-controls="enabled: false">
-    <!-- Mode "tetap di layar": muncul kalau QR hilang dari kamera setelah sempat terdeteksi -->
-    <a-entity id="free" visible="false" position="0 -0.15 -1.6">
-      <a-entity id="freeSpin" rotation="15 0 0">
-        <a-entity gltf-model="#model" scale="3.5 3.5 3.5"></a-entity>
-      </a-entity>
+    <!-- tetap di layar kalau QR hilang dari kamera -->
+    <a-entity id="free" visible="false" position="0 -330 -1700" scale="760 760 760">
+      <a-entity class="spin" data-base="0"><a-entity class="burger"></a-entity></a-entity><a-entity class="labels"></a-entity>
     </a-entity>
   </a-camera>
   <a-light type="ambient" intensity="1.2"></a-light>
   <a-light type="directional" intensity="1.4" position="0 1 2"></a-light>
   <a-entity id="tgt" mindar-image-target="targetIndex: 0">
-    <a-entity rotation="90 0 0">
-      <a-entity id="tgtSpin">
-        <a-entity gltf-model="#model" scale="3.5 3.5 3.5"></a-entity>
-      </a-entity>
+    <!-- kartu berdiri: burger "duduk" di meja depan kartu; kartu rebah: berdiri tegak dari kartu -->
+    <a-entity id="anchor" position="0 -0.66 0.45">
+      <a-entity class="spin" data-base="0"><a-entity class="burger"></a-entity></a-entity><a-entity class="labels"></a-entity>
     </a-entity>
   </a-entity>
 </a-scene>
 <script>
+const S = 6; // skala burger (meter model × S = satuan lebar kartu)
+const LAYERS = [ // pusat tiap lapisan pada model bongkar (meter)
+  [0.0115, 'Roti bawah (toast)'], [0.057, 'Pikel 4 pcs'], [0.1055, 'Ayam Nashville crispy pedas'],
+  [0.154, 'Coleslaw + mayo 4x shake'], [0.214, 'Roti atas (toast)']];
 const hint = document.getElementById('hint'), tgt = document.getElementById('tgt');
 const free = document.getElementById('free'), reset = document.getElementById('reset');
-const spins = [document.getElementById('tgtSpin'), document.getElementById('freeSpin')];
-let seen = false, yaw = 0, pitch = 0, zoom = 1, auto = true, lastT = performance.now();
+const spins = [...document.querySelectorAll('.spin')], burgers = [...document.querySelectorAll('.burger')];
+let seen = false, open = false, standing = true, yaw = 0, pitch = 0, zoom = 1, auto = true, lastT = performance.now();
 
+function build() {
+  const k = open ? 0.5 : 0.85; // bongkar lebih kecil biar muat + label
+  burgers.forEach(b => {
+    b.innerHTML = '';
+    const m = document.createElement('a-entity');
+    m.setAttribute('gltf-model', open ? '#m-bongkar' : '#m-rapat');
+    m.setAttribute('scale', `${S * k} ${S * k} ${S * k}`);
+    b.appendChild(m);
+  });
+  spins.forEach(sp => sp.object3D.position.set(open ? -0.2 : 0, 0, 0));
+  document.querySelectorAll('.labels').forEach(L => {
+    L.innerHTML = '';
+    if (open) LAYERS.forEach(([y, name]) => {
+      const g = document.createElement('a-entity');
+      g.setAttribute('position', `-0.02 ${y * S * k} 0.05`);
+      g.setAttribute('scale', '0.34 0.34 0.34');
+      g.innerHTML = `<a-plane width="1.5" height="0.2" color="#2b1a0e" opacity="0.85" position="0.75 0 0"></a-plane>
+        <a-text value="${name}" color="#ffc928" width="2.4" align="left" position="0.05 0 0.01"></a-text>`;
+      L.appendChild(g);
+    });
+  });
+}
 function apply() {
-  spins.forEach((s, i) => {
-    const base = i === 1 ? 15 : 0;
-    s.object3D.rotation.set((base + pitch) * Math.PI / 180, yaw * Math.PI / 180, 0);
+  spins.forEach(s => {
+    s.object3D.rotation.set((+s.dataset.base + pitch) * Math.PI / 180, yaw * Math.PI / 180, 0);
     s.object3D.scale.setScalar(zoom);
   });
 }
-// putar otomatis pelan sampai pengguna menyentuh
-(function loop(t) { const dt = (t - lastT) / 1000; lastT = t; if (auto) { yaw = (yaw + dt * 40) % 360; apply(); } requestAnimationFrame(loop); })(lastT);
+function setMode() {
+  const a = document.getElementById('anchor').object3D;
+  if (standing) { a.position.set(0, -0.66, 0.45); a.rotation.set(0, 0, 0); }
+  else { a.position.set(0, 0, 0); a.rotation.set(Math.PI / 2, 0, 0); }
+  document.getElementById('mode').textContent = standing ? '🪧 Kartu berdiri' : '📄 Kartu rebah';
+}
+(function loop(t) { const dt = (t - lastT) / 1000; lastT = t; if (auto) yaw = (yaw + dt * 35) % 360; apply(); requestAnimationFrame(loop); })(lastT);
+const scn = document.querySelector('a-scene');
+if (scn.hasLoaded) { build(); setMode(); } else scn.addEventListener('loaded', () => { build(); setMode(); });
 
+document.getElementById('bongkar').onclick = () => { open = !open; document.getElementById('bongkar').textContent = open ? '🍔 Rapatkan' : '🔍 Bongkar'; build(); };
+document.getElementById('mode').onclick = () => { standing = !standing; setMode(); };
 tgt.addEventListener('targetFound', () => { seen = true; free.setAttribute('visible', false); hint.style.display = 'none'; reset.style.display = 'none'; });
 tgt.addEventListener('targetLost', () => {
   if (!seen) return;
   free.setAttribute('visible', true); reset.style.display = 'block';
-  hint.style.display = 'block'; hint.textContent = 'Geser = putar 360° · cubit = zoom 🤏';
+  hint.style.display = 'block'; hint.textContent = 'Geser = putar 360° · cubit 2 jari = zoom 🤏';
 });
 reset.onclick = () => { free.setAttribute('visible', false); reset.style.display = 'none'; hint.textContent = 'Arahkan kamera ke QR di kartu 📇'; };
 
@@ -85,8 +123,7 @@ pad.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointerId);
   if (pts.size === 1) { yaw += (e.clientX - p.x) * 0.5; pitch = Math.max(-60, Math.min(60, pitch + (e.clientY - p.y) * 0.3)); }
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pts.size === 2 && startDist) zoom = Math.max(0.5, Math.min(3, startZoom * dist() / startDist));
-  apply();
+  if (pts.size === 2 && startDist) zoom = Math.max(0.4, Math.min(3, startZoom * dist() / startDist));
 });
 const up = e => { pts.delete(e.pointerId); if (pts.size < 2) startDist = 0; };
 pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
